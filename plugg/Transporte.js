@@ -15,6 +15,7 @@ const path = require('path')
 // Estamos en plugg/, así que ../JSON es la carpeta JSON del proyecto
 const PRE_MIEMBROS_PATH = path.join(__dirname, '..', 'JSON', 'pre-miem.json')
 const MIEMBROS_PATH = path.join(__dirname, '..', 'JSON', 'miembros.json')
+const REPOSO_PATH = path.join(__dirname, '..', '..', 'reposo.json')
 let INTERVALO_MS = 2 * 60 * 1000
 const ESPERA_ANTES_DE_QUITAR_MS = 5 * 1000
 const { consola, whatsapp } = require('../decoracion')
@@ -44,18 +45,26 @@ function guardarJSON(ruta, datos) {
   fs.renameSync(temporal, ruta)
 }
 
-// Paso 3: 5 segundos después de moverlo, quitar al usuario de miembros.json
+// Paso 3: 5 segundos después, mover al usuario de miembros.json a reposo.json
 function quitarDeMiembros(grupo, usuario) {
   try {
     const miembros = leerJSON(MIEMBROS_PATH)
     if (!Array.isArray(miembros[grupo])) return
-    const antes = miembros[grupo].length
+    if (!miembros[grupo].includes(usuario)) return
+
+    const reposo = leerJSON(REPOSO_PATH)
+    const listaReposo = Array.isArray(reposo[grupo]) ? reposo[grupo] : []
+    if (!listaReposo.includes(usuario)) {
+      listaReposo.push(usuario)
+      reposo[grupo] = listaReposo
+      guardarJSON(REPOSO_PATH, reposo)
+    }
+
     miembros[grupo] = miembros[grupo].filter(n => n !== usuario)
-    if (miembros[grupo].length === antes) return
     guardarJSON(MIEMBROS_PATH, miembros)
-    consola('$404', `${usuario} salió de miembros.json; ${grupo}`)
+    consola('$404', `${usuario} pasó de miembros.json a ../../reposo.json; ${grupo}`)
   } catch (error) {
-    consola('$404', `no se pudo quitar ${usuario} de miembros.json: ${error.message}`, false)
+    consola('$404', `no se pudo pasar ${usuario} a ../../reposo.json: ${error.message}`, false)
   }
 }
 

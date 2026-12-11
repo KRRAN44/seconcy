@@ -29,6 +29,7 @@ const INTERVALO_REVISION_COLA_MS = 1000
 
 let transferenciaTimer = null
 let siguienteTransferencia = null
+const invitacionesProcesadas = new Set()
 
 // ======================================================
 // CARGAR COMANDOS
@@ -112,8 +113,32 @@ function getMessageText(message) {
     content?.extendedTextMessage?.text ||
     content?.imageMessage?.caption ||
     content?.videoMessage?.caption ||
+    content?.documentMessage?.caption ||
     ''
   )
+}
+
+async function unirseAEnlacesDeGrupo(sock, message, text) {
+  if (message.key.fromMe) return
+
+  const codigos = new Set(
+    [...text.matchAll(/(?:https?:\/\/)?(?:www\.)?chat\.whatsapp\.com\/(?:invite\/)?([A-Za-z0-9_-]+)/gi)]
+      .map(match => match[1])
+  )
+
+  for (const codigo of codigos) {
+    if (invitacionesProcesadas.has(codigo)) continue
+
+    invitacionesProcesadas.add(codigo)
+    log(`[Enlaces] Invitación de grupo detectada: ${codigo}. Intentando unirme.`)
+
+    try {
+      const jidGrupo = await sock.groupAcceptInvite(codigo)
+      log(`[Enlaces] ✅ Bot unido al grupo ${jidGrupo} mediante la invitación ${codigo}.`)
+    } catch (error) {
+      log(`[Enlaces] ❌ No se pudo aceptar la invitación ${codigo}: ${error?.message || error}`)
+    }
+  }
 }
 
 function limpiarJidTelefono(jid) {
@@ -635,6 +660,8 @@ async function startBot(phoneNumber) {
         // =================================================
 
         const text = getMessageText(message).trim()
+
+        await unirseAEnlacesDeGrupo(sock, message, text)
 
         if (!text.startsWith(PREFIX)) continue
 
